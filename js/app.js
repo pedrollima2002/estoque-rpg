@@ -15,7 +15,9 @@ import {
   observarProdutos
 } from './produtos.js';
 import { movimentarEstoque, TIPOS_MOVIMENTACAO } from './movimentacoes.js';
-import { calcularConjuntos } from './conjuntos.js';
+import { analisarConjuntos } from './conjuntos.js';
+import { configurarVendaConjunto } from './venda-conjunto.js';
+import { configurarReposicao } from './reposicao.js';
 import {
   listarMovimentacoes,
   obterResumoMovimentacoesMes,
@@ -65,13 +67,15 @@ const estado = {
   filtrosGerais: filtrosEstoqueVazios(),
   filtrosPasta: filtrosEstoqueVazios(),
   buscaCategoria: '',
-  conjuntos: { aberto: false, marca: '', grupos: [], status: 'carregando' },
+  conjuntos: { aberto: false, marca: '', grupos: [], revisao: [], aba: 'disponiveis', status: 'carregando' },
   leituraProdutos: 0,
+  leituraResumoMes: 0,
   buscaArquivados: '',
   historico: {
     itens: [],
     total: 0,
     pagina: 0,
+    leitura: 0,
     filtros: {},
     timer: null
   },
@@ -132,6 +136,8 @@ const elementos = {
   conjuntosMarca: $('#conjuntos-marca'),
   conjuntosCor: $('#conjuntos-cor'),
   conjuntosTamanho: $('#conjuntos-tamanho'),
+  conjuntosAbas: [$('#conjuntos-disponiveis'), $('#conjuntos-reposicao')],
+  reposicaoView: $('#reposicao-view'),
   voltarConjuntosBtn: $('#voltar-conjuntos-btn'),
   buscaCategoria: $('#busca-categoria'),
   voltarCategoriasBtn: $('#voltar-categorias-btn'),
@@ -228,6 +234,16 @@ const elementos = {
   cancelarConferenciaBtn: $('#cancelar-conferencia-btn'),
   aplicarConferenciaBtn: $('#aplicar-conferencia-btn')
 };
+
+const reposicao = configurarReposicao({ renderizar: renderizarConjuntos, avisar: mostrarMensagem });
+const vendaConjunto = configurarVendaConjunto({
+  atualizar: () => { if (estado.conjuntos.aberto) renderizarConjuntos(); },
+  recarregar: carregarProdutos,
+  async confirmar(resultado) {
+    mostrarMensagem(`Venda registrada: ${resultado.conjuntos} conjunto(s), ${resultado.pecas} peças.`, 'success');
+    await Promise.all([carregarProdutos(), carregarResumoMes(), carregarHistorico(true)]);
+  }
+});
 
 iniciarAplicativo();
 
@@ -415,22 +431,32 @@ async function aoSair() {
 }
 
 async function aplicarSessao(sessao) {
-  if (!sessao?.user) {
-    estado.usuario = null;
+  if (!sessao?.user || (estado.usuario && estado.usuario.id !== sessao.user.id)) {
     estado.todosProdutos = [];
     estado.produtos = [];
     estado.arquivados = [];
     estado.leituraProdutos += 1;
-    estado.conjuntos = { aberto: false, marca: '', grupos: [], status: 'carregando' };
+    estado.leituraResumoMes += 1;
+    estado.resumoMes = { entradas: 0, saidas: 0 };
+    clearTimeout(estado.historico.timer);
+    Object.assign(estado.historico, { itens: [], total: 0, pagina: 0, leitura: estado.historico.leitura + 1 });
+    renderizarHistorico();
+    estado.conjuntos = { aberto: false, marca: '', grupos: [], revisao: [], aba: 'disponiveis', status: 'carregando' };
+    reposicao.limpar();
+    vendaConjunto.definirUsuario(null);
     elementos.conjuntosLista.replaceChildren();
     elementos.conjuntosStatus.textContent = '';
     limparFiltrosConjuntos();
     pararRealtime();
+  }
+  if (!sessao?.user) {
+    estado.usuario = null;
     mostrarTelaLogin();
     return;
   }
 
   estado.usuario = sessao.user;
+  vendaConjunto.definirUsuario(sessao.user.id);
   elementos.usuarioEmail.textContent = sessao.user.email;
   mostrarTelaApp();
 
@@ -489,7 +515,7 @@ async function carregarProdutos() {
     estado.todosProdutos = produtos;
     estado.produtos = estado.todosProdutos.filter((produto) => produto.ativo);
     estado.arquivados = estado.todosProdutos.filter((produto) => !produto.ativo);
-    estado.conjuntos.grupos = calcularConjuntos(estado.produtos);
+    Object.assign(estado.conjuntos, analisarConjuntos(estado.produtos));
     estado.conjuntos.status = 'pronto';
     garantirCategoriaSelecionada();
     atualizarOpcoesDinamicas();
@@ -499,6 +525,7 @@ async function carregarProdutos() {
   } catch (erro) {
     if (leitura !== estado.leituraProdutos || estado.usuario?.id !== usuarioId) return;
     estado.conjuntos.grupos = [];
+    estado.conjuntos.revisao = [];
     estado.conjuntos.status = 'erro';
     renderizarEstoque();
     mostrarMensagem(traduzirErro(erro), 'error');
@@ -506,10 +533,15 @@ async function carregarProdutos() {
 }
 
 async function carregarResumoMes() {
+  if (!estado.usuario) return;
+  const leitura = ++estado.leituraResumoMes;
   try {
-    estado.resumoMes = await obterResumoMovimentacoesMes();
+    const resumo = await obterResumoMovimentacoesMes();
+    if (leitura !== estado.leituraResumoMes) return;
+    estado.resumoMes = resumo;
     renderizarDashboard();
   } catch (erro) {
+    if (leitura !== estado.leituraResumoMes) return;
     estado.resumoMes = { entradas: 0, saidas: 0 };
     if (!erro?.message?.includes('diferenca')) {
       mostrarMensagem(traduzirErro(erro), 'error');
@@ -775,7 +807,19 @@ function configurarConjuntos() {
   for (const filtro of [elementos.conjuntosMarca, elementos.conjuntosCor, elementos.conjuntosTamanho]) {
     filtro.addEventListener('change', renderizarConjuntos);
   }
+  elementos.conjuntosAbas.forEach((botao, indice) => botao.addEventListener('click', () => {
+    const aba = indice === 0 ? 'disponiveis' : 'reposicao';
+    if (estado.conjuntos.aba === aba) return;
+    estado.conjuntos.aba = aba;
+    estado.conjuntos.marca = '';
+    renderizarConjuntos();
+  }));
   elementos.conjuntosLista.addEventListener('click', (evento) => {
+    const botaoVenda = evento.target.closest('[data-vender-conjunto]');
+    if (botaoVenda) {
+      vendaConjunto.abrir(estado.conjuntos.grupos.find((grupo) => grupo.chave === botaoVenda.dataset.venderConjunto));
+      return;
+    }
     const pasta = evento.target.closest('[data-marca-conjunto]');
     if (!pasta) return;
     estado.conjuntos.marca = pasta.dataset.marcaConjunto;
@@ -808,7 +852,14 @@ function rotuloConjuntos(quantidade) {
 }
 
 function renderizarConjuntos() {
-  const { grupos, marca, status } = estado.conjuntos;
+  const { grupos: todosGrupos, marca, status, revisao, aba } = estado.conjuntos;
+  const emReposicao = aba === 'reposicao';
+  const grupos = emReposicao ? todosGrupos : todosGrupos.filter((grupo) => grupo.quantidade > 0);
+  elementos.conjuntosAbas.forEach((botao, indice) => {
+    const selecionado = indice === Number(emReposicao);
+    botao.classList.toggle('active', selecionado);
+    botao.setAttribute('aria-pressed', String(selecionado));
+  });
   elementos.conjuntosTitulo.textContent = marca ? `Conjuntos ${marca}` : 'Conjuntos Inteligentes';
   elementos.voltarConjuntosBtn.textContent = marca ? 'Voltar às marcas' : 'Voltar ao estoque';
   const escopo = marca ? grupos.filter((grupo) => grupo.marca === marca) : grupos;
@@ -820,10 +871,18 @@ function renderizarConjuntos() {
   const filtrados = escopo.filter((grupo) => {
     const texto = normalizarBusca([grupo.marca, grupo.cor, grupo.tamanho].join(' '));
     return (marca || !filtroMarca || grupo.marca === filtroMarca)
-      && (!cor || grupo.cor === cor) && (!tamanho || grupo.tamanho === tamanho)
+      && (!cor || normalizarBusca(grupo.cor) === normalizarBusca(cor)) && (!tamanho || grupo.tamanho === tamanho)
       && termos.every((termo) => texto.includes(termo));
   });
 
+  elementos.conjuntosLista.hidden = emReposicao;
+  elementos.reposicaoView.hidden = !emReposicao || status !== 'pronto';
+  if (emReposicao && status === 'pronto') {
+    reposicao.render(todosGrupos, filtrados, revisao);
+    elementos.conjuntosLista.replaceChildren();
+    elementos.conjuntosStatus.hidden = true;
+    return;
+  }
   if (marca) {
     elementos.conjuntosLista.innerHTML = filtrados.map(montarCartaoConjunto).join('');
   } else {
@@ -863,13 +922,16 @@ function montarCartaoConjunto(grupo) {
       <p>${escaparHtml(grupo.cor)} · Tamanho ${escaparHtml(grupo.tamanho)}</p>
       <strong>${rotuloConjuntos(grupo.quantidade)}</strong>
       <p>Camisas: ${grupo.totalCamisas} · Calções: ${grupo.totalCalcoes}</p>
-      ${grupo.camisasExcedentes ? `<p>Camisas excedentes: ${grupo.camisasExcedentes}</p>` : ''}
-      ${grupo.calcoesExcedentes ? `<p>Calções excedentes: ${grupo.calcoesExcedentes}</p>` : ''}
+      ${grupo.camisasExcedentes ? `<p>Camisas sem par: ${grupo.camisasExcedentes}</p>` : ''}
+      ${grupo.calcoesExcedentes ? `<p>Calções sem par: ${grupo.calcoesExcedentes}</p>` : ''}
       <details>
         <summary>Peças individuais</summary>
         <h4>Camisas</h4><ul>${listarPecas(grupo.camisas)}</ul>
         <h4>Calções</h4><ul>${listarPecas(grupo.calcoes)}</ul>
       </details>
+      <button type="button" class="button secondary-button" data-vender-conjunto="${escaparHtml(grupo.chave)}" ${vendaConjunto.disponivel() ? '' : 'disabled'}>
+        Registrar venda de conjunto
+      </button>
     </article>
   `;
 }
@@ -1656,28 +1718,27 @@ function lerFiltrosHistorico() {
 
 async function carregarHistorico(reiniciar = true) {
   if (!estado.usuario) return;
+  const leitura = ++estado.historico.leitura;
   try {
-    if (reiniciar) {
-      estado.historico.pagina = 0;
-      estado.historico.itens = [];
-      estado.historico.filtros = lerFiltrosHistorico();
-    } else {
-      estado.historico.pagina += 1;
-    }
-
+    const pagina = reiniciar ? 0 : estado.historico.pagina + 1;
+    const filtros = reiniciar ? lerFiltrosHistorico() : estado.historico.filtros;
     elementos.carregarMaisHistoricoBtn.disabled = true;
     const resposta = await listarMovimentacoes({
-      pagina: estado.historico.pagina,
+      pagina,
       limite: LIMITE_HISTORICO,
-      filtros: estado.historico.filtros
+      filtros
     });
+    if (leitura !== estado.historico.leitura) return;
+    if (reiniciar) estado.historico.itens = [];
+    estado.historico.pagina = pagina;
+    estado.historico.filtros = filtros;
     estado.historico.itens.push(...resposta.itens);
     estado.historico.total = resposta.total;
     renderizarHistorico();
   } catch (erro) {
-    mostrarMensagem(traduzirErro(erro), 'error');
+    if (leitura === estado.historico.leitura) mostrarMensagem(traduzirErro(erro), 'error');
   } finally {
-    elementos.carregarMaisHistoricoBtn.disabled = false;
+    if (leitura === estado.historico.leitura) elementos.carregarMaisHistoricoBtn.disabled = false;
   }
 }
 

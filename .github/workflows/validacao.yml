@@ -28,3 +28,33 @@ jobs:
           for arquivo in js/*.js; do
             node --check "$arquivo"
           done
+
+  venda-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: rpg-teste-local
+        ports:
+          - 55437:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar cliente PostgreSQL para os testes
+        run: python -m pip install "psycopg[binary]"
+      - name: Testar venda em PostgreSQL isolado
+        env:
+          RPG_PG_LOCAL_TEST: "1"
+          PGPASSWORD: rpg-teste-local
+        run: python scripts/testar-venda-postgres.py

@@ -90,20 +90,26 @@ export async function listarMovimentacoes({ pagina = 0, limite = 30, filtros = {
 }
 
 export async function obterResumoMovimentacoesMes() {
-  const { data, error } = await supabase
-    .from('movimentacoes')
-    .select('diferenca,tipo,created_at')
-    .gte('created_at', inicioDoMesIso())
-    .order('created_at', { ascending: false });
-
-  if (error) throw error;
-
-  return (data ?? []).reduce((resumo, item) => {
-    const diferenca = Number(item.diferenca ?? 0);
-    if (diferenca > 0) resumo.entradas += diferenca;
-    if (diferenca < 0) resumo.saidas += Math.abs(diferenca);
-    return resumo;
-  }, { entradas: 0, saidas: 0 });
+  const inicioMes = inicioDoMesIso();
+  const resumo = { entradas: 0, saidas: 0 };
+  let inicio = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('movimentacoes')
+      .select('diferenca,created_at,id')
+      .gte('created_at', inicioMes)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(inicio, inicio + 499);
+    if (error) throw error;
+    if (!data?.length) return resumo;
+    for (const item of data) {
+      const diferenca = Number(item.diferenca ?? 0);
+      if (diferenca > 0) resumo.entradas += diferenca;
+      if (diferenca < 0) resumo.saidas += Math.abs(diferenca);
+    }
+    inicio += data.length;
+  }
 }
 
 export function observarMovimentacoes(callback) {

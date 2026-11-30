@@ -591,6 +591,63 @@ textarea[aria-invalid="true"] {
   padding-inline-start: 20px;
 }
 
+.conjuntos-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.conjuntos-acoes .segmented-control {
+  max-width: 100%;
+}
+
+.conjuntos-acoes .segmented-control button {
+  min-width: 0;
+  white-space: normal;
+}
+
+.reposicao-selecao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reposicao-selecao input {
+  width: 18px;
+  min-height: 18px;
+  flex: none;
+}
+
+.conjuntos-cartao progress {
+  width: 100%;
+  accent-color: var(--green-700);
+}
+
+.venda-conjunto-pecas {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.venda-conjunto-pecas legend {
+  padding-inline: 5px;
+  font-weight: 700;
+}
+
+.venda-conjunto-pecas p,
+#venda-conjunto-identificacao {
+  overflow-wrap: anywhere;
+}
+
+#venda-conjunto-form > p,
+.venda-conjunto-pecas p {
+  margin: 0;
+}
+
 .category-card {
   min-height: 126px;
   display: grid;

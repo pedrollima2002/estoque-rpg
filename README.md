@@ -114,13 +114,17 @@ HTML/CSS/JavaScript no GitHub Pages
 
 ## Conjuntos Inteligentes
 
-Em **Estoque → Conjuntos Inteligentes**, escolha uma marca e filtre por cor e tamanho ou use a pesquisa. Cada cartão mostra a disponibilidade, os excedentes e as peças individuais.
+Em **Estoque → Conjuntos Inteligentes**, escolha uma marca e filtre por cor e tamanho ou use a pesquisa. Cada cartão mostra a disponibilidade, as peças sem par e os modelos individuais. A compatibilidade vem do cadastro. Estampas e cortes devem ser comparados na loja.
 
-A disponibilidade é a menor soma entre camisas e calções ativos da mesma marca, cor e tamanho. Os conjuntos são calculados sobre a lista paginada do estoque e atualizados junto com ela. Esta funcionalidade é de consulta e dispensa execução de SQL.
+A disponibilidade é a menor soma entre camisas e calções ativos da mesma marca, cor e tamanho. Os conjuntos são calculados sobre a lista paginada do estoque e atualizados junto com ela.
 
-A contagem de estoque preparada para a loja registra `CAMISA DRYFIT` e `SHORT DRYFIT`, com a marca no campo `nome` e subcategorias como `FEMININA` e `REGATA`. Essa referência de cadastro precisa ser conferida com o catálogo atual antes de publicar. O pareamento aceita essas duas categorias, também com grafias `DRY FIT` e `DRY-FIT`, e exclui regatas identificadas pela subcategoria. O campo `nome` deve conter a marca isolada. Aliases exatos de nomes descritivos e categorias adicionais podem ser configurados em `js/conjuntos.js` após confirmação.
+A contagem preparada para a loja e o padrão adotado na versão anterior usam `CAMISA DRYFIT` e `SHORT DRYFIT`, com a marca no campo `nome` e subcategorias como `FEMININA` e `REGATA`. O pareamento aceita essas duas categorias, também com grafias `DRY FIT` e `DRY-FIT`, e exclui regatas identificadas pela subcategoria. Cadastre a marca isolada no campo `nome` e use descrição ou subcategoria para distinguir modelos. Qualquer alteração futura no padrão de categorias ou marcas deve ser feita no JavaScript e no PostgreSQL, com teste de paridade.
 
 Equivalências de cor como `BRANCA` e `BRANCO` são explícitas. Tons como `AZUL CLARO` e `AZUL MARINHO` são tratados separadamente. Tamanhos exigem correspondência textual e marcas são comparadas por inteiro.
+
+Use **Registrar venda de conjunto** para baixar uma camisa e um calção por conjunto. Quando houver vários modelos, distribua a quantidade de cada tipo no formulário. Em caso de perda de conexão, use **Retomar venda pendente** no mesmo navegador e na mesma conta. O banco identifica a operação original mesmo após recarregar a página. A venda fica disponível após aplicar a [migração de venda conjunta](docs/VENDA-CONJUNTOS.md).
+
+Em **Oportunidades de reposição**, veja as peças sem par, a quantidade de complementos necessária para formar novos conjuntos e o aproveitamento por marca. Você pode simular quantidades e copiar uma lista com as sugestões escolhidas. As sugestões medem equilíbrio do estoque, sem previsão de demanda.
 
 Consulte [os testes e a validação no celular](docs/TESTES.md#conjuntos-inteligentes).
 

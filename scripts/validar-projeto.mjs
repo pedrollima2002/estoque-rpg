@@ -12,6 +12,8 @@ const requiredFiles = [
   'js/auth.js',
   'js/conferencia.js',
   'js/conjuntos.js',
+  'js/reposicao.js',
+  'js/venda-conjunto.js',
   'js/historico.js',
   'js/movimentacoes.js',
   'js/produtos.js',
@@ -19,6 +21,10 @@ const requiredFiles = [
   'js/utils.js',
   'sql/2026-08-15-evolucao-estoque.sql',
   'sql/2026-09-30-conferencia-por-categoria.sql',
+  'sql/2026-11-30-venda-conjuntos.sql',
+  'docs/VENDA-CONJUNTOS.md',
+  'scripts/testar-venda-postgres.py',
+  'scripts/testar-conjuntos-browser.py',
   'docs/demo.html',
   'docs/demo-fluxo.gif',
   'docs/screenshots/01-dashboard.png',
@@ -69,6 +75,8 @@ for (const marker of [
   'id="conferencia-categorias"',
   'id="cancelar-conferencia-btn"',
   'id="conjuntos-view"',
+  'id="venda-conjunto-dialog"',
+  'id="reposicao-view"',
 ]) {
   if (!indexHtml.includes(marker)) errors.push(`index.html: marcador ausente: ${marker}`);
 }

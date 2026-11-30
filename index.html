@@ -252,6 +252,14 @@
             <button id="voltar-conjuntos-btn" class="button ghost-button compact-button" type="button">Voltar ao estoque</button>
             <h2 id="conjuntos-titulo" tabindex="-1">Conjuntos Inteligentes</h2>
           </div>
+          <div class="conjuntos-acoes">
+            <div class="segmented-control" role="group" aria-label="Visualização de conjuntos">
+              <button id="conjuntos-disponiveis" type="button" class="active" aria-pressed="true">Conjuntos disponíveis</button>
+              <button id="conjuntos-reposicao" type="button" aria-pressed="false">Oportunidades de reposição</button>
+            </div>
+            <button id="retomar-venda-conjunto" class="button ghost-button" type="button" hidden>Retomar venda pendente</button>
+          </div>
+          <p id="venda-conjunto-status" class="empty-state" role="status" hidden></p>
           <div class="conjuntos-filtros">
             <label>Pesquisar conjuntos
               <input id="conjuntos-busca" type="search" autocomplete="off">
@@ -262,6 +270,26 @@
           </div>
           <div id="conjuntos-lista" class="category-list conjuntos-lista"></div>
           <p id="conjuntos-status" class="empty-state" role="status" hidden></p>
+          <section id="reposicao-view" class="stock-stack" hidden>
+            <div id="reposicao-resumo" class="category-list conjuntos-lista"></div>
+            <details id="reposicao-marcas"><summary>Indicadores por marca</summary><div class="category-list conjuntos-lista"></div></details>
+            <details id="reposicao-revisao" hidden><summary></summary><ul></ul></details>
+            <div class="conjuntos-filtros">
+              <label>Peça faltante <select id="reposicao-tipo">
+                <option value="">Todas</option><option value="camisas">Camisas</option><option value="calcoes">Calções</option>
+              </select></label>
+              <label>Potencial <select id="reposicao-nivel">
+                <option value="">Todos</option><option>Alta</option><option>Média</option><option>Baixa</option>
+              </select></label>
+            </div>
+            <div class="conjuntos-acoes">
+              <label class="reposicao-selecao"><input id="reposicao-selecionar" type="checkbox"> Selecionar todas as filtradas</label>
+              <button id="reposicao-copiar" class="button secondary-button" type="button" disabled>Copiar lista de reposição</button>
+            </div>
+            <textarea id="reposicao-texto" aria-label="Lista de reposição para copiar" readonly hidden rows="8"></textarea>
+            <div id="reposicao-lista" class="category-list conjuntos-lista"></div>
+            <p id="reposicao-vazio" class="empty-state" hidden>Nenhuma oportunidade corresponde aos filtros.</p>
+          </section>
         </section>
       </section>
 
@@ -561,6 +589,23 @@
   <datalist id="cores-datalist"></datalist>
   <datalist id="tamanhos-datalist"></datalist>
 
+  <dialog id="venda-conjunto-dialog" class="modal" aria-labelledby="venda-conjunto-titulo">
+    <form id="venda-conjunto-form" class="modal-panel" novalidate>
+      <h2 id="venda-conjunto-titulo">Registrar venda de conjunto</h2>
+      <p id="venda-conjunto-identificacao"></p>
+      <p id="venda-conjunto-disponibilidade"></p>
+      <label id="venda-conjunto-campo">Quantidade vendida
+        <input id="venda-conjunto-quantidade" type="number" min="1" step="1" inputmode="numeric" required>
+      </label>
+      <div id="venda-conjunto-pecas" class="stock-stack"></div>
+      <p id="venda-conjunto-previa" role="status"></p>
+      <p id="venda-conjunto-erro" class="form-error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button id="venda-conjunto-fechar" class="button ghost-button" type="button">Cancelar</button>
+        <button id="venda-conjunto-confirmar" class="button primary-button" type="submit">Confirmar venda</button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
