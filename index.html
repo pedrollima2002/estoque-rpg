@@ -246,6 +246,23 @@
           <div id="produtos-lista" class="products-list" aria-live="polite"></div>
           <p id="produtos-vazio" class="empty-state" hidden>Nenhum produto encontrado.</p>
         </section>
+
+        <section id="conjuntos-view" class="stock-stack" hidden>
+          <div class="folder-heading">
+            <button id="voltar-conjuntos-btn" class="button ghost-button compact-button" type="button">Voltar ao estoque</button>
+            <h2 id="conjuntos-titulo" tabindex="-1">Conjuntos Inteligentes</h2>
+          </div>
+          <div class="conjuntos-filtros">
+            <label>Pesquisar conjuntos
+              <input id="conjuntos-busca" type="search" autocomplete="off">
+            </label>
+            <label>Marca <select id="conjuntos-marca"></select></label>
+            <label>Cor <select id="conjuntos-cor"></select></label>
+            <label>Tamanho <select id="conjuntos-tamanho"></select></label>
+          </div>
+          <div id="conjuntos-lista" class="category-list conjuntos-lista"></div>
+          <p id="conjuntos-status" class="empty-state" role="status" hidden></p>
+        </section>
       </section>
 
       <section id="historico-section" class="app-section" hidden>

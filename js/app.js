@@ -15,6 +15,7 @@ import {
   observarProdutos
 } from './produtos.js';
 import { movimentarEstoque, TIPOS_MOVIMENTACAO } from './movimentacoes.js';
+import { calcularConjuntos } from './conjuntos.js';
 import {
   listarMovimentacoes,
   obterResumoMovimentacoesMes,
@@ -64,6 +65,8 @@ const estado = {
   filtrosGerais: filtrosEstoqueVazios(),
   filtrosPasta: filtrosEstoqueVazios(),
   buscaCategoria: '',
+  conjuntos: { aberto: false, marca: '', grupos: [], status: 'carregando' },
+  leituraProdutos: 0,
   buscaArquivados: '',
   historico: {
     itens: [],
@@ -120,6 +123,16 @@ const elementos = {
   categoriasConteudo: $('#categorias-conteudo'),
   categoriasLista: $('#categorias-lista'),
   categoriasVazio: $('#categorias-vazio'),
+  conjuntosView: $('#conjuntos-view'),
+  modoEstoque: $('#estoque-section [data-view-mode]').parentElement,
+  conjuntosTitulo: $('#conjuntos-titulo'),
+  conjuntosLista: $('#conjuntos-lista'),
+  conjuntosStatus: $('#conjuntos-status'),
+  conjuntosBusca: $('#conjuntos-busca'),
+  conjuntosMarca: $('#conjuntos-marca'),
+  conjuntosCor: $('#conjuntos-cor'),
+  conjuntosTamanho: $('#conjuntos-tamanho'),
+  voltarConjuntosBtn: $('#voltar-conjuntos-btn'),
   buscaCategoria: $('#busca-categoria'),
   voltarCategoriasBtn: $('#voltar-categorias-btn'),
   categoriaAtualTitulo: $('#categoria-atual-titulo'),
@@ -276,6 +289,7 @@ function configurarEventos() {
   });
   elementos.categoriasLista.addEventListener('click', aoClicarCategoria);
   elementos.voltarCategoriasBtn.addEventListener('click', voltarParaCategorias);
+  configurarConjuntos();
 
   configurarFiltrosEstoque();
   [elementos.produtosLista, elementos.produtosGeraisLista, elementos.arquivadosLista]
@@ -404,6 +418,13 @@ async function aplicarSessao(sessao) {
   if (!sessao?.user) {
     estado.usuario = null;
     estado.todosProdutos = [];
+    estado.produtos = [];
+    estado.arquivados = [];
+    estado.leituraProdutos += 1;
+    estado.conjuntos = { aberto: false, marca: '', grupos: [], status: 'carregando' };
+    elementos.conjuntosLista.replaceChildren();
+    elementos.conjuntosStatus.textContent = '';
+    limparFiltrosConjuntos();
     pararRealtime();
     mostrarTelaLogin();
     return;
@@ -418,7 +439,7 @@ async function aplicarSessao(sessao) {
     carregarResumoMes(),
     carregarHistorico(true)
   ]);
-  iniciarRealtime();
+  if (estado.usuario?.id === sessao.user.id) iniciarRealtime();
 }
 
 function mostrarTelaLogin() {
@@ -459,16 +480,27 @@ function trocarSecao(secao) {
 }
 
 async function carregarProdutos() {
+  const leitura = ++estado.leituraProdutos;
+  const usuarioId = estado.usuario?.id;
+  if (!usuarioId) return;
   try {
-    estado.todosProdutos = await listarProdutos();
+    const produtos = await listarProdutos();
+    if (leitura !== estado.leituraProdutos || estado.usuario?.id !== usuarioId) return;
+    estado.todosProdutos = produtos;
     estado.produtos = estado.todosProdutos.filter((produto) => produto.ativo);
     estado.arquivados = estado.todosProdutos.filter((produto) => !produto.ativo);
+    estado.conjuntos.grupos = calcularConjuntos(estado.produtos);
+    estado.conjuntos.status = 'pronto';
     garantirCategoriaSelecionada();
     atualizarOpcoesDinamicas();
     renderizarDashboard();
     renderizarEstoque();
     renderizarArquivados();
   } catch (erro) {
+    if (leitura !== estado.leituraProdutos || estado.usuario?.id !== usuarioId) return;
+    estado.conjuntos.grupos = [];
+    estado.conjuntos.status = 'erro';
+    renderizarEstoque();
     mostrarMensagem(traduzirErro(erro), 'error');
   }
 }
@@ -604,11 +636,16 @@ function garantirCategoriaSelecionada() {
 }
 
 function renderizarEstoque() {
+  const conjuntosAbertos = estado.conjuntos.aberto;
   const pastaAberta = Boolean(estado.categoriaSelecionada);
-  elementos.categoriasView.hidden = pastaAberta;
-  elementos.produtosView.hidden = !pastaAberta;
+  elementos.conjuntosView.hidden = !conjuntosAbertos;
+  elementos.modoEstoque.hidden = conjuntosAbertos;
+  elementos.categoriasView.hidden = pastaAberta || conjuntosAbertos;
+  elementos.produtosView.hidden = !pastaAberta || conjuntosAbertos;
 
-  if (pastaAberta) {
+  if (conjuntosAbertos) {
+    renderizarConjuntos();
+  } else if (pastaAberta) {
     atualizarFiltrosPasta();
     renderizarProdutosDaPasta();
   } else {
@@ -631,9 +668,20 @@ function renderizarCategorias() {
   }
 
   const termo = normalizarBusca(estado.buscaCategoria);
+  const mostrarConjuntos = 'conjuntos inteligentes'.includes(termo);
   const categorias = obterResumoCategorias().filter((item) => normalizarBusca(item.nome).includes(termo));
-  elementos.categoriasVazio.hidden = categorias.length > 0;
-  elementos.categoriasLista.innerHTML = categorias.map((categoria) => `
+  elementos.categoriasVazio.hidden = categorias.length > 0 || mostrarConjuntos;
+  const total = estado.conjuntos.grupos.reduce((soma, grupo) => soma + grupo.quantidade, 0);
+  const disponibilidade = estado.conjuntos.status === 'pronto'
+    ? rotuloConjuntos(total)
+    : estado.conjuntos.status === 'erro' ? 'Disponibilidade indisponível' : 'Carregando disponibilidade…';
+  elementos.categoriasLista.innerHTML = (mostrarConjuntos ? `
+    <button class="category-card" type="button" data-abrir-conjuntos>
+      <span class="folder-label">Automático</span>
+      <strong>CONJUNTOS INTELIGENTES</strong>
+      <span>${disponibilidade}</span>
+    </button>
+  ` : '') + categorias.map((categoria) => `
     <button class="category-card" type="button" data-category="${escaparHtml(categoria.nome)}">
       <span class="folder-label">Categoria</span>
       <strong>${escaparHtml(categoria.nome)}</strong>
@@ -702,6 +750,12 @@ function limparFiltrosGerais() {
 }
 
 function aoClicarCategoria(evento) {
+  if (evento.target.closest('[data-abrir-conjuntos]')) {
+    estado.conjuntos.aberto = true;
+    renderizarEstoque();
+    elementos.conjuntosTitulo.focus();
+    return;
+  }
   const botao = evento.target.closest('[data-category]');
   if (!botao) return;
   estado.categoriaSelecionada = botao.dataset.category;
@@ -714,6 +768,110 @@ function voltarParaCategorias() {
   estado.categoriaSelecionada = null;
   estado.filtrosPasta = filtrosEstoqueVazios();
   renderizarEstoque();
+}
+
+function configurarConjuntos() {
+  elementos.conjuntosBusca.addEventListener('input', renderizarConjuntos);
+  for (const filtro of [elementos.conjuntosMarca, elementos.conjuntosCor, elementos.conjuntosTamanho]) {
+    filtro.addEventListener('change', renderizarConjuntos);
+  }
+  elementos.conjuntosLista.addEventListener('click', (evento) => {
+    const pasta = evento.target.closest('[data-marca-conjunto]');
+    if (!pasta) return;
+    estado.conjuntos.marca = pasta.dataset.marcaConjunto;
+    renderizarConjuntos();
+    elementos.conjuntosTitulo.focus();
+  });
+  elementos.voltarConjuntosBtn.addEventListener('click', () => {
+    if (estado.conjuntos.marca) {
+      estado.conjuntos.marca = '';
+      renderizarConjuntos();
+      elementos.conjuntosTitulo.focus();
+      return;
+    }
+    estado.conjuntos.aberto = false;
+    limparFiltrosConjuntos();
+    renderizarEstoque();
+    elementos.categoriasLista.querySelector('[data-abrir-conjuntos]')?.focus();
+  });
+}
+
+function limparFiltrosConjuntos() {
+  elementos.conjuntosBusca.value = '';
+  for (const filtro of [elementos.conjuntosMarca, elementos.conjuntosCor, elementos.conjuntosTamanho]) {
+    filtro.replaceChildren();
+  }
+}
+
+function rotuloConjuntos(quantidade) {
+  return `${quantidade} ${quantidade === 1 ? 'conjunto disponível' : 'conjuntos disponíveis'}`;
+}
+
+function renderizarConjuntos() {
+  const { grupos, marca, status } = estado.conjuntos;
+  elementos.conjuntosTitulo.textContent = marca ? `Conjuntos ${marca}` : 'Conjuntos Inteligentes';
+  elementos.voltarConjuntosBtn.textContent = marca ? 'Voltar às marcas' : 'Voltar ao estoque';
+  const escopo = marca ? grupos.filter((grupo) => grupo.marca === marca) : grupos;
+  elementos.conjuntosMarca.closest('label').hidden = Boolean(marca);
+  const filtroMarca = preencherFiltro(elementos.conjuntosMarca, valoresUnicos(grupos, 'marca'), elementos.conjuntosMarca.value, 'Todas');
+  const cor = preencherFiltro(elementos.conjuntosCor, valoresUnicos(escopo, 'cor'), elementos.conjuntosCor.value, 'Todas');
+  const tamanho = preencherFiltro(elementos.conjuntosTamanho, valoresUnicos(escopo, 'tamanho'), elementos.conjuntosTamanho.value, 'Todas');
+  const termos = normalizarBusca(elementos.conjuntosBusca.value).split(' ').filter(Boolean);
+  const filtrados = escopo.filter((grupo) => {
+    const texto = normalizarBusca([grupo.marca, grupo.cor, grupo.tamanho].join(' '));
+    return (marca || !filtroMarca || grupo.marca === filtroMarca)
+      && (!cor || grupo.cor === cor) && (!tamanho || grupo.tamanho === tamanho)
+      && termos.every((termo) => texto.includes(termo));
+  });
+
+  if (marca) {
+    elementos.conjuntosLista.innerHTML = filtrados.map(montarCartaoConjunto).join('');
+  } else {
+    const totais = new Map();
+    for (const grupo of filtrados) {
+      totais.set(grupo.marca, (totais.get(grupo.marca) ?? 0) + grupo.quantidade);
+    }
+    elementos.conjuntosLista.innerHTML = [...totais].map(([nome, quantidade]) => `
+      <button class="category-card" type="button" data-marca-conjunto="${escaparHtml(nome)}">
+        <strong>CONJUNTOS ${escaparHtml(nome)}</strong>
+        <span>${rotuloConjuntos(quantidade)}</span>
+      </button>
+    `).join('');
+  }
+
+  const mensagemVazia = marca
+    ? 'Nenhum conjunto disponível para esta marca no momento.'
+    : 'Nenhum conjunto disponível no momento. Os conjuntos serão identificados automaticamente conforme o estoque de camisas e calções dry fit.';
+  const mensagens = {
+    carregando: 'Carregando disponibilidade…',
+    erro: 'Não foi possível verificar os conjuntos. Recarregue a página para tentar novamente.',
+    pronto: escopo.length ? 'Nenhum conjunto corresponde aos filtros.' : mensagemVazia
+  };
+  elementos.conjuntosStatus.textContent = filtrados.length ? '' : mensagens[status];
+  elementos.conjuntosStatus.hidden = filtrados.length > 0;
+}
+
+function montarCartaoConjunto(grupo) {
+  const listarPecas = (pecas) => pecas.map((produto) => {
+    const rotulo = [produto.nome, produto.categoria, produto.subcategoria, produto.descricao,
+      produto.cor, produto.tamanho].filter(Boolean).join(' · ');
+    return `<li>${escaparHtml(rotulo)} <strong>(${produto.quantidade})</strong></li>`;
+  }).join('');
+  return `
+    <article class="panel conjuntos-cartao">
+      <h3>${escaparHtml(grupo.marca)}</h3>
+      <p>${escaparHtml(grupo.cor)} · Tamanho ${escaparHtml(grupo.tamanho)}</p>
+      <strong>${rotuloConjuntos(grupo.quantidade)}</strong>
+      <p>Camisas: ${grupo.totalCamisas} · Calções: ${grupo.totalCalcoes}</p>
+      ${grupo.camisasExcedentes ? `<p>Camisas excedentes: ${grupo.camisasExcedentes}</p>` : ''}
+      ${grupo.calcoesExcedentes ? `<p>Calções excedentes: ${grupo.calcoesExcedentes}</p>` : ''}
+      <details>
+        <summary>Peças individuais</summary>
+        <h4>Camisas</h4><ul>${listarPecas(grupo.camisas)}</ul>
+        <h4>Calções</h4><ul>${listarPecas(grupo.calcoes)}</ul>
+      </details>
+    </article>
+  `;
 }
 
 function atualizarFiltrosPasta() {

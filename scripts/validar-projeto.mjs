@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +11,7 @@ const requiredFiles = [
   'js/app.js',
   'js/auth.js',
   'js/conferencia.js',
+  'js/conjuntos.js',
   'js/historico.js',
   'js/movimentacoes.js',
   'js/produtos.js',
@@ -66,6 +68,7 @@ for (const marker of [
   'id="app-view"',
   'id="conferencia-categorias"',
   'id="cancelar-conferencia-btn"',
+  'id="conjuntos-view"',
 ]) {
   if (!indexHtml.includes(marker)) errors.push(`index.html: marcador ausente: ${marker}`);
 }
@@ -85,3 +88,7 @@ if (errors.length) {
 }
 
 console.log(`Validação concluída: ${requiredFiles.length} arquivos e ${htmlFiles.length} páginas verificados.`);
+
+const testes = spawnSync(process.execPath, ['--test', 'scripts/conjuntos.test.mjs'], { cwd: root, stdio: 'inherit' });
+if (testes.error) throw testes.error;
+process.exitCode = testes.status ?? 1;

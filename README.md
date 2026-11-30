@@ -93,6 +93,7 @@ HTML/CSS/JavaScript no GitHub Pages
 - Login restrito a usuários cadastrados no Supabase.
 - Dashboard com total de peças, variações, estoque baixo, zerados, valor do estoque, entradas e saídas do mês.
 - Produtos organizados automaticamente por categorias.
+- Conjuntos Inteligentes para camisas e calções dry fit, com pastas por marca.
 - Pesquisa e filtros gerais em todas as categorias.
 - Filtros dentro de cada categoria.
 - Visualização individual ou agrupada por modelo.
@@ -110,6 +111,18 @@ HTML/CSS/JavaScript no GitHub Pages
 - Conferência física com progresso salvo, busca, navegação, resumo de divergências e aplicação confirmada.
 - Realtime para atualização entre os sócios.
 - Navegação lateral no desktop e barra inferior no celular.
+
+## Conjuntos Inteligentes
+
+Em **Estoque → Conjuntos Inteligentes**, escolha uma marca e filtre por cor e tamanho ou use a pesquisa. Cada cartão mostra a disponibilidade, os excedentes e as peças individuais.
+
+A disponibilidade é a menor soma entre camisas e calções ativos da mesma marca, cor e tamanho. Os conjuntos são calculados sobre a lista paginada do estoque e atualizados junto com ela. Esta funcionalidade é de consulta e dispensa execução de SQL.
+
+A contagem de estoque preparada para a loja registra `CAMISA DRYFIT` e `SHORT DRYFIT`, com a marca no campo `nome` e subcategorias como `FEMININA` e `REGATA`. Essa referência de cadastro precisa ser conferida com o catálogo atual antes de publicar. O pareamento aceita essas duas categorias, também com grafias `DRY FIT` e `DRY-FIT`, e exclui regatas identificadas pela subcategoria. O campo `nome` deve conter a marca isolada. Aliases exatos de nomes descritivos e categorias adicionais podem ser configurados em `js/conjuntos.js` após confirmação.
+
+Equivalências de cor como `BRANCA` e `BRANCO` são explícitas. Tons como `AZUL CLARO` e `AZUL MARINHO` são tratados separadamente. Tamanhos exigem correspondência textual e marcas são comparadas por inteiro.
+
+Consulte [os testes e a validação no celular](docs/TESTES.md#conjuntos-inteligentes).
 
 ## Cadastro Por Variações
 

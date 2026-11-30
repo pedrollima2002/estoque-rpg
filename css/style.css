@@ -555,6 +555,42 @@ textarea[aria-invalid="true"] {
   gap: 12px;
 }
 
+.conjuntos-filtros,
+.conjuntos-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+}
+
+.conjuntos-lista {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+}
+
+.conjuntos-filtros > *,
+.conjuntos-lista > *,
+#conjuntos-titulo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.conjuntos-cartao {
+  display: grid;
+  gap: 8px;
+}
+
+.conjuntos-cartao p {
+  margin: 0;
+}
+
+.conjuntos-cartao summary {
+  cursor: pointer;
+}
+
+.conjuntos-cartao ul {
+  padding-inline-start: 20px;
+}
+
 .category-card {
   min-height: 126px;
   display: grid;

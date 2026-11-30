@@ -37,12 +37,47 @@ node scripts/validar-projeto.mjs
 node --check js/app.js
 node --check js/auth.js
 node --check js/conferencia.js
+node --check js/conjuntos.js
 node --check js/historico.js
 node --check js/movimentacoes.js
 node --check js/produtos.js
 node --check js/supabase-config.js
 node --check js/utils.js
 ```
+
+## Conjuntos Inteligentes
+
+O validador executa os testes de regras com Node.js. Para ver o resultado individual de cada cenário:
+
+```bash
+node --test scripts/conjuntos.test.mjs
+```
+
+| Verificação executada | Resultado |
+| --- | --- |
+| Quantidade, diferenças de marca, cor e tamanho, exclusões, aliases e marcas novas | Passou nos testes de regras |
+| Múltiplos registros, venda, reposição, troca de categoria, arquivamento e restauração | Passou nos testes de regras |
+| Estoque vazio, valores inválidos e preservação do total e do valor físico | Passou nos testes de regras |
+| Chrome com Supabase simulado: paginação, dashboard, categorias reais, pesquisa e filtros | Passou |
+| Chrome com Supabase simulado: detalhes, caracteres especiais, Realtime, falha de leitura e logout/login | Passou |
+| Chrome com Supabase simulado: navegação de conferência e histórico | Passou |
+| Chrome em 320, 390, 768, 1024 e 1440 px: pastas e cartões sem rolagem horizontal | Passou |
+
+A execução no navegador bloqueou chamadas ao Supabase real. Escritas, permissões e sincronização com o serviço real permanecem pendentes de verificação em ambiente autorizado. O teste em larguras móveis foi feito em Chrome, sem aparelhos físicos.
+
+### Validação manual no celular
+
+Para testar no celular conectado à mesma rede privada, exporte os arquivos versionados da branch e sirva a pasta exportada com `python -m http.server 5517 --bind 0.0.0.0`. Abra `http://IP-DO-COMPUTADOR:5517` no celular e entre com uma conta autorizada para consultar o catálogo ou use um ambiente de teste. Encerre esse servidor ao terminar.
+
+1. Compare os nomes das duas categorias e o padrão do campo **Nome** com o cadastro atual.
+2. Em **Estoque → Conjuntos Inteligentes**, escolha uma marca. Use a busca e os filtros e abra **Peças individuais**.
+3. Compare o total de um cartão com as quantidades das peças na categoria original. O total deve ser o menor entre camisas e calções.
+4. Volte às marcas e depois ao estoque. Confira os cartões das categorias reais e o total do dashboard.
+5. Em ambiente de teste, simule venda individual, reposição e mudança de categoria. Deixe a pasta aberta em outra sessão para verificar o Realtime. Use esse mesmo ambiente para repetir cadastro, duplicados, edição, movimentações, arquivamento, histórico e aplicação de conferência.
+
+### Reversão
+
+Para abandonar a versão de teste, volte para `main`. Se a atualização já tiver sido integrada, reverta o commit da funcionalidade ou o commit de merge pelo fluxo normal do Git. A reversão é somente de código.
 
 ## Regressão manual antes de uma mudança de banco
 

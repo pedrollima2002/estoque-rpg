@@ -62,21 +62,30 @@ function prepararVariacao(produto) {
   };
 }
 
-export async function listarProdutos() {
-  let resposta = await supabase
-    .from('produtos')
-    .select(CAMPOS_COMPLETOS)
-    .order('nome', { ascending: true });
+async function listarPaginas(campos) {
+  const produtos = new Map();
+  let inicio = 0;
 
-  if (resposta.error && /estoque_minimo|ativo|arquivado_em/.test(resposta.error.message ?? '')) {
-    resposta = await supabase
-      .from('produtos')
-      .select(CAMPOS_ANTIGOS)
-      .order('nome', { ascending: true });
+  while (true) {
+    const { data, error } = await supabase.from('produtos').select(campos)
+      .order('nome', { ascending: true })
+      .order('id', { ascending: true })
+      .range(inicio, inicio + 499);
+    if (error) throw error;
+    if (!data?.length) return [...produtos.values()];
+    data.forEach((produto) => produtos.set(produto.id, normalizarProduto(produto)));
+    // O servidor pode devolver menos linhas que o intervalo solicitado.
+    inicio += data.length;
   }
+}
 
-  if (resposta.error) throw resposta.error;
-  return (resposta.data ?? []).map(normalizarProduto);
+export async function listarProdutos() {
+  try {
+    return await listarPaginas(CAMPOS_COMPLETOS);
+  } catch (erro) {
+    if (!/estoque_minimo|ativo|arquivado_em/.test(erro.message ?? '')) throw erro;
+    return listarPaginas(CAMPOS_ANTIGOS);
+  }
 }
 
 export async function cadastrarVariacoes(variacoes, somarDuplicados = false) {
